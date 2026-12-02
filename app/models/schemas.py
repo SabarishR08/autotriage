@@ -31,6 +31,12 @@ class TriageResult(BaseModel):
     root_cause: str | None = None
     affected_files: list[str] | None = None
     confidence: str | None = None
+    confidence_score: float | None = Field(
+        default=None,
+        ge=0.0,
+        le=1.0,
+        description="Confidence score between 0.0 and 1.0",
+    )
     suggested_fix: str | None = None
     patch_diff: str | None = None
     pull_request_url: str | None = None
