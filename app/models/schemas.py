@@ -29,6 +29,7 @@ class TriageResult(BaseModel):
     endpoint: str
     status: str
     root_cause: str | None = None
+    error_code: str | None = None
     affected_files: list[str] | None = None
     confidence: str | None = None
     confidence_score: float | None = Field(
