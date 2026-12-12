@@ -23,6 +23,25 @@ class LogIngestResponse(BaseModel):
     message: str = "Log ingested. Triage is running in the background."
 
 
+class TriageAnalysis(BaseModel):
+    """Structured result of an automated LLM error triage analysis."""
+
+    root_cause: str = Field(..., description="Explanation of the identified root cause")
+    affected_files: list[str] = Field(
+        default_factory=list, description="List of source files relevant to the failure"
+    )
+    confidence: str = Field(
+        default="medium", description="Qualitative confidence rating (high, medium, low)"
+    )
+    confidence_score: float = Field(
+        default=0.5, ge=0.0, le=1.0, description="Confidence score between 0.0 and 1.0"
+    )
+    suggested_fix: str = Field(..., description="Recommended fix or code modification")
+    patch_diff: str | None = Field(
+        default=None, description="Optional code diff in unified patch format"
+    )
+
+
 class TriageResult(BaseModel):
     id: str
     service_name: str
