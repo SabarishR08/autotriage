@@ -37,6 +37,7 @@ class TriageResult(BaseModel):
     suggested_fix: str | None = None
     patch_diff: str | None = None
     pull_request_url: str | None = None
+    error_code: str | None = None
     error_detail: str | None = None
     occurred_at: datetime
     received_at: datetime

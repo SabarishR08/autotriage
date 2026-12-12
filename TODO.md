@@ -31,7 +31,7 @@
 - [x] Normalise exception messages to sentence case in app/api/logs.py
 - [x] Replace any bare except: with except Exception as e: in app/services/triage_service.py
 - [x] Add a confidence_score float field (0.0-1.0) to the triage result in app/models/schemas.py
-- [ ] Add an error_code field to the triage result schema in app/models/schemas.py
+- [x] Add an error_code field to the triage result schema in app/models/schemas.py
 - [ ] Add a pydantic model for the triage result in app/models/schemas.py replacing plain dict returns
 
 
