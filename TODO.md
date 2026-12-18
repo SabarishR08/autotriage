@@ -38,7 +38,7 @@
 <!-- backlog top-up 2026-09-19 (file-verified) -->
 - [x] Add a module-level docstring to app/services/triage_service.py describing the triage pipeline
 - [ ] Add type hints to all function signatures in app/services/github_service.py
-- [ ] Extract the SQLAlchemy engine and SessionLocal setup in app/core/database.py into clearly documented constants
+- [x] Extract the SQLAlchemy engine and SessionLocal setup in app/core/database.py into clearly documented constants
 - [ ] Wrap the FastAPI app assembly in app/main.py so module import stays side-effect free
 - [ ] Add a module-level docstring to app/models/error_log.py describing the error-log schema
 - [ ] Add type hints to all function signatures in app/models/schemas.py
