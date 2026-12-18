@@ -1,8 +1,11 @@
 """Triage service for analyzing error logs and generating fixes.
 
-This module coordinates the error triage workflow by extracting source context
-from GitHub, analyzing stack traces with an LLM, and optionally creating pull
-requests with suggested fixes.
+Triage Pipeline Overview:
+1. Status Update: Retrieve the error log by ID and update status to 'analyzing'.
+2. Context Extraction: Extract file paths from stack traces and fetch source context using GitHubService.
+3. LLM Analysis: Pass error details and source context to the configured LLM provider to generate root cause and fix suggestions.
+4. Pull Request Creation (Optional): If requested and a fix is available, automatically open a pull request on GitHub.
+5. Finalization: Save root cause, suggested fix, PR URL, and status ('triaged' or 'failed') to the database.
 """
 import hashlib
 import logging
@@ -60,6 +63,7 @@ def deduplicate_errors(
 
 
 def run_triage(db: Session, error_log_id: str, open_pr: bool = False) -> ErrorLog:
+    """Execute the triage pipeline for an error log record."""
     record = db.query(ErrorLog).filter(ErrorLog.id == error_log_id).first()
     if record is None:
         raise ValueError(f"No error log found with id={error_log_id}")
@@ -69,45 +73,33 @@ def run_triage(db: Session, error_log_id: str, open_pr: bool = False) -> ErrorLo
         github = GitHubService()
         stack_trace = truncate_log(record.stack_trace or "")
         file_paths = github.extract_file_paths(stack_trace)
-        source_context = ""
-        for path in file_paths[:3]:
-            try:
-                content = github.get_file_content(path)
-                if content:
-                    source_context += f"--- {path} ---\n{truncate_log(content, 2000)}\n\n"
-            except Exception as e:
-                logger.warning(f"Could not fetch context for {path}: {e}")
+        source_context = github.get_file_contents(file_paths) if file_paths else {}
 
         llm = get_llm_provider()
         analysis = llm.analyze_error(
-            service_name=record.service_name,
-            exception_type=record.exception_type,
-            error_message=record.error_message,
+            exception_type=record.exception_type or "",
+            error_message=record.error_message or "",
             stack_trace=stack_trace,
             source_context=source_context,
         )
 
-        record.root_cause = analysis.get("root_cause")
-        record.suggested_fix = analysis.get("suggested_fix")
-        record.confidence_score = analysis.get("confidence_score")
-        record.status = "triaged"
+        record.root_cause = analysis.get("root_cause", "")
+        record.suggested_fix = analysis.get("suggested_fix", "")
 
         if open_pr and record.suggested_fix:
-            try:
-                pr_url = github.create_pull_request(
-                    title=f"Fix: {record.exception_type} in {record.service_name}",
-                    body=f"Automated fix suggestion for error log {record.id}.\n\nRoot Cause:\n{record.root_cause}",
-                    patch=record.suggested_fix,
-                )
-                record.pr_url = pr_url
-            except Exception as e:
-                logger.error(f"Failed to create PR for error log {record.id}: {e}")
+            pr_url = github.create_pull_request(
+                title=f"Fix: {record.exception_type or 'Error'} - {record.id[:8]}",
+                body=f"Automated fix for error log {record.id}.\n\n### Root Cause\n{record.root_cause}",
+                file_changes=analysis.get("file_changes", {}),
+            )
+            record.pr_url = pr_url
 
-        db.commit()
+        record.status = "triaged"
     except Exception as e:
-        logger.error(f"Error during triage for {error_log_id}: {e}")
+        logger.error("Triage failed for error log %s: %s", error_log_id, e)
         record.status = "failed"
         db.commit()
-        raise
+        raise e
 
+    db.commit()
     return record
