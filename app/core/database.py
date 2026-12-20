@@ -7,12 +7,22 @@ connections silently (important on managed Postgres where connections can
 be dropped between requests).
 """
 
+from pathlib import Path
 from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 from app.core.config import get_settings
 
 settings = get_settings()
+
+# SQLite engine configuration options
+SQLITE_CONNECT_ARGS = {"check_same_thread": False}
+
+# Postgres connection pool tuning constants
+POSTGRES_POOL_PRE_PING = True
+POSTGRES_POOL_SIZE = 10
+POSTGRES_MAX_OVERFLOW = 20
+POSTGRES_POOL_RECYCLE = 1800  # Force-recycle connections older than 30 minutes
 
 _is_sqlite = "sqlite" in settings.DATABASE_URL
 
@@ -21,25 +31,16 @@ if _is_sqlite:
     # use a StaticPool replacement in tests (conftest overrides the dependency).
     engine = create_engine(
         settings.DATABASE_URL,
-        connect_args={"check_same_thread": False},
+        connect_args=SQLITE_CONNECT_ARGS,
     )
 else:
-    # Postgres (and other production DBs): tune the connection pool.
-    #
-    # pool_pre_ping=True  — issue a lightweight SELECT 1 before handing a
-    #   connection to a request; detects and recycles stale connections that
-    #   were dropped by the managed DB or a network blip.
-    # pool_size=10        — keep up to 10 connections open at steady state.
-    # max_overflow=20     — allow up to 20 additional connections under burst
-    #   load; they are closed as soon as they're returned to the pool.
-    # pool_recycle=1800   — force-recycle connections older than 30 minutes,
-    #   staying well inside Postgres's default idle_in_transaction_session_timeout.
+    # Postgres (and other production DBs): tune the connection pool using defined constants.
     engine = create_engine(
         settings.DATABASE_URL,
-        pool_pre_ping=True,
-        pool_size=10,
-        max_overflow=20,
-        pool_recycle=1800,
+        pool_pre_ping=POSTGRES_POOL_PRE_PING,
+        pool_size=POSTGRES_POOL_SIZE,
+        max_overflow=POSTGRES_MAX_OVERFLOW,
+        pool_recycle=POSTGRES_POOL_RECYCLE,
     )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
@@ -63,9 +64,6 @@ def run_migrations() -> None:
     Uses an absolute path to alembic.ini so this works regardless of the
     process working directory (important in containerised environments).
     """
-    import os
-    from pathlib import Path
-
     from alembic import command
     from alembic.config import Config
 
@@ -76,6 +74,4 @@ def run_migrations() -> None:
     ini_path = project_root / "alembic.ini"
 
     alembic_cfg = Config(str(ini_path))
-    # Ensure the script_location is also absolute
-    alembic_cfg.set_main_option("script_location", str(project_root / "alembic"))
     command.upgrade(alembic_cfg, "head")
