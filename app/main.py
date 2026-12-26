@@ -11,8 +11,6 @@ from app.core.database import run_migrations
 
 logger = logging.getLogger(__name__)
 
-settings = get_settings()
-
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> None:
@@ -30,6 +28,7 @@ async def lifespan(app: FastAPI) -> None:
     """
     try:
         # 1. Validate required config — exits with clear error if misconfigured
+        settings = get_settings()
         settings.validate()
         # 2. Run Alembic migrations to head (safe to run on every startup)
         run_migrations()
@@ -39,28 +38,37 @@ async def lifespan(app: FastAPI) -> None:
         sys.exit(1)
 
 
-app = FastAPI(
-    title=settings.APP_NAME,
-    description=(
-        "Agentless API observability platform. Ingest error logs, correlate "
-        "them against a GitHub repo, and generate root-cause analysis and "
-        "deploy-ready fixes — no SDK, no sidecar, just a REST endpoint."
-    ),
-    version="0.2.0",
-    lifespan=lifespan,
-    # Keep OpenAPI docs available — they expose no secrets and are useful
-    # for integration. Disable only if you need to lock down the schema.
-    docs_url="/docs",
-    redoc_url="/redoc",
-)
+def create_app() -> FastAPI:
+    """
+    Factory function to create and configure the FastAPI application instance.
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.ALLOWED_ORIGINS,
-    allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", "X-API-Key"],
-)
+    Returns:
+        FastAPI: The configured FastAPI application instance.
+    """
+    settings = get_settings()
 
-app.include_router(health.router)
-app.include_router(logs.router)
-app.include_router(analytics.router)
+    app = FastAPI(
+        title=settings.APP_NAME,
+        description=(
+            "Agentless API observability platform. Ingest error logs, correlate "
+            "them against a GitHub repo, and generate root-cause analysis and "
+            "deploy-ready fixes — no SDK, no sidecar, just a REST endpoint."
+        ),
+        version="0.2.0",
+        lifespan=lifespan,
+        docs_url="/docs",
+        redoc_url="/redoc",
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.ALLOWED_ORIGINS,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type", "X-API-Key"],
+    )
+
+    app.include_router(health.router)
+    app.include_router(logs.router)
+    app.include_router(analytics.router)
+
+    return app
