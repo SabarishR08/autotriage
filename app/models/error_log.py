@@ -1,3 +1,25 @@
+"""SQLAlchemy model for ingested error logs and their triage results.
+
+Schema overview (table: `error_logs`):
+- Ingestion fields:
+    * id: UUID primary key identifying the error event.
+    * service_name: Originating service identifier.
+    * endpoint: API endpoint where the error occurred.
+    * stack_trace: Full error stack trace text.
+    * request_metadata: Optional JSON payload with request context (headers, params, etc.).
+    * occurred_at: Timestamp when error occurred at origin.
+    * received_at: Timestamp when error was ingested.
+- Triage lifecycle & resolution fields:
+    * status: Current triage state ('pending', 'analyzing', 'triaged', or 'failed').
+    * root_cause: Identified cause of failure.
+    * affected_files: JSON list of files implicated in the error.
+    * confidence: Confidence level of triage analysis.
+    * suggested_fix: Description or instructions for fixing the error.
+    * patch_diff: Proposed git patch diff.
+    * pull_request_url: URL to an automatically opened PR, if created.
+    * error_detail: Failure reasons or debug info if triage processing failed.
+"""
+
 import uuid
 from datetime import datetime, timezone
 
