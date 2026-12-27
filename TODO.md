@@ -41,7 +41,7 @@
 - [x] Extract the SQLAlchemy engine and SessionLocal setup in app/core/database.py into clearly documented constants
 - [x] Wrap the FastAPI app assembly in app/main.py so module import stays side-effect free
 - [x] Add a module-level docstring to app/models/error_log.py describing the error-log schema
-- [ ] Add type hints to all function signatures in app/models/schemas.py
+- [x] Add type hints to all function signatures in app/models/schemas.py
 - [ ] Add a module-level docstring to app/services/llm_provider.py describing the provider chain
 - [ ] Add input validation in app/api/analytics.py to reject unsupported query parameters with a 422 response
 

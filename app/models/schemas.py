@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class LogIngestRequest(BaseModel):
@@ -61,7 +61,7 @@ class TriageResult(BaseModel):
     occurred_at: datetime
     received_at: datetime
 
-    model_config = {"from_attributes": True}
+    model_config: ConfigDict = ConfigDict(from_attributes=True)
 
 
 class TriageListResponse(BaseModel):
