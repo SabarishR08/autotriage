@@ -1,3 +1,11 @@
+"""SQLAlchemy schema definition for ingested error logs and triage results.
+
+The ErrorLog model stores incoming API error records (service, endpoint,
+stack trace, metadata, and timestamps) along with downstream triage lifecycle
+states and automated analysis outputs (root cause, affected files, patch diff,
+and PR links).
+"""
+
 import uuid
 from datetime import datetime, timezone
 
