@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class LogIngestRequest(BaseModel):
@@ -61,9 +61,19 @@ class TriageResult(BaseModel):
     occurred_at: datetime
     received_at: datetime
 
-    model_config = {"from_attributes": True}
+    model_config = ConfigDict(from_attributes=True)
 
 
 class TriageListResponse(BaseModel):
     total: int
     items: list[TriageResult]
+
+
+def is_high_confidence(analysis: TriageAnalysis) -> bool:
+    """Return True if the triage analysis confidence is high or score >= 0.8."""
+    return analysis.confidence.lower() == "high" or analysis.confidence_score >= 0.8
+
+
+def is_patch_available(result: TriageResult) -> bool:
+    """Return True if a non-empty patch diff is available in the triage result."""
+    return bool(result.patch_diff and result.patch_diff.strip())
