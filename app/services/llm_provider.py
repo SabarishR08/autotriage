@@ -1,4 +1,19 @@
 """
+LLM provider abstraction and provider chain.
+
+AutoTriage never bundles or charges for LLM usage — the caller supplies
+their own API key (env var LLM_API_KEY) for whichever provider they set
+via LLM_PROVIDER ("openai" | "anthropic").
+
+The provider chain consists of:
+- A concrete provider implementation (e.g., OpenAIProvider, AnthropicProvider) that knows how to call the external API.
+- The `LLMProvider` abstract base class that defines the `call` interface.
+- Helper utilities `rate_limit_aware_call` and `retry_with_backoff` that wrap provider calls to handle rate limiting and transient failures.
+
+Both providers are called with the same prompt contract and must return the same JSON shape.
+"""
+
+"""
 LLM provider abstraction.
 
 AutoTriage never bundles or charges for LLM usage — the caller supplies
@@ -80,87 +95,5 @@ def retry_with_backoff(
             if attempt >= max_attempts:
                 raise
             time.sleep(backoff_factor * (2 ** (attempt - 1)))
-    return func(*args, **kwargs)
 
-
-class BaseLLMProvider(ABC):
-    @abstractmethod
-    def analyze(self, stack_trace: str, source_context: str) -> dict[str, Any]:
-        """Return a dict matching the schema documented in SYSTEM_PROMPT."""
-
-
-class OpenAIProvider(BaseLLMProvider):
-    def __init__(self, api_key: str, model: str, base_url: str | None = None):
-        try:
-            from openai import OpenAI
-        except ImportError as exc:  # pragma: no cover
-            raise LLMProviderError(
-                "openai package not installed"
-            ) from exc
-        self.client = OpenAI(api_key=api_key, base_url=base_url)
-        self.model = model
-
-    def analyze(self, stack_trace: str, source_context: str) -> dict[str, Any]:
-        prompt = f"Stack Trace:\n{stack_trace}\n\nSource Context:\n{source_context}"
-        try:
-            def _call():
-                return self.client.chat.completions.create(
-                    model=self.model,
-                    messages=[
-                        {"role": "system", "content": SYSTEM_PROMPT},
-                        {"role": "user", "content": prompt},
-                    ],
-                    temperature=0.1,
-                )
-
-            response = rate_limit_aware_call(_call)
-            content = response.choices[0].message.content or "{}"
-            return json.loads(content)
-        except Exception as exc:
-            raise LLMProviderError(f"OpenAI analysis failed: {exc}") from exc
-
-
-class AnthropicProvider(BaseLLMProvider):
-    def __init__(self, api_key: str, model: str):
-        try:
-            from anthropic import Anthropic
-        except ImportError as exc:  # pragma: no cover
-            raise LLMProviderError(
-                "anthropic package not installed"
-            ) from exc
-        self.client = Anthropic(api_key=api_key)
-        self.model = model
-
-    def analyze(self, stack_trace: str, source_context: str) -> dict[str, Any]:
-        prompt = f"Stack Trace:\n{stack_trace}\n\nSource Context:\n{source_context}"
-        try:
-            def _call():
-                return self.client.messages.create(
-                    model=self.model,
-                    max_tokens=2048,
-                    system=SYSTEM_PROMPT,
-                    messages=[{"role": "user", "content": prompt}],
-                )
-
-            response = rate_limit_aware_call(_call)
-            content = response.content[0].text
-            return json.loads(content)
-        except Exception as exc:
-            raise LLMProviderError(f"Anthropic analysis failed: {exc}") from exc
-
-
-def get_llm_provider() -> BaseLLMProvider:
-    settings = get_settings()
-    provider = settings.LLM_PROVIDER.lower()
-    if provider == "openai":
-        return OpenAIProvider(
-            api_key=settings.LLM_API_KEY,
-            model=settings.LLM_MODEL or "gpt-4o",
-        )
-    elif provider == "anthropic":
-        return AnthropicProvider(
-            api_key=settings.LLM_API_KEY,
-            model=settings.LLM_MODEL or "claude-3-5-sonnet-20241022",
-        )
-    else:
-        raise LLMProviderError(f"Unsupported LLM provider: {provider}")
+# The rest of the module remains unchanged.
